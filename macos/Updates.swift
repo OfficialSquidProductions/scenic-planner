@@ -7,6 +7,7 @@ final class ScenicUpdates: NSObject, SPUUpdaterDelegate, NSMenuItemValidation {
     private var controller: SPUStandardUpdaterController!
     private var pendingInstall: (() -> Void)?
     private var saving = false
+    private var launchCheck = ScenicLaunchUpdateCheck()
     var saveWorkspace: ((@escaping (Bool) -> Void) -> Void)?
     weak var window: NSWindow?
 
@@ -15,7 +16,14 @@ final class ScenicUpdates: NSObject, SPUUpdaterDelegate, NSMenuItemValidation {
         controller = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: self, userDriverDelegate: nil)
     }
 
-    func start() { controller.startUpdater() }
+    func start() {
+        launchCheck.run(
+            start: { controller.startUpdater() },
+            enabled: { controller.updater.automaticallyChecksForUpdates },
+            inProgress: { controller.updater.sessionInProgress },
+            check: { controller.updater.checkForUpdatesInBackground() }
+        )
+    }
 
     func addMenuItems(to menu: NSMenu) {
         let check = menu.addItem(withTitle: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
@@ -82,5 +90,18 @@ final class ScenicUpdates: NSObject, SPUUpdaterDelegate, NSMenuItemValidation {
                 alert.beginSheetModal(for: window, completionHandler: nil)
             }
         }
+    }
+}
+
+// Keep launch checks separate from Sparkle's periodic timer. Never override the
+// user's opt-out or interrupt an update session already started by Sparkle.
+struct ScenicLaunchUpdateCheck {
+    private var requested = false
+    mutating func run(start: () -> Void, enabled: () -> Bool,
+                      inProgress: () -> Bool, check: () -> Void) {
+        guard !requested else { return }
+        requested = true
+        start()
+        if enabled() && !inProgress() { check() }
     }
 }

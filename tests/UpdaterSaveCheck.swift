@@ -6,6 +6,17 @@ import Sparkle
 @main
 struct UpdaterSaveCheck {
     static func main() {
+        for (enabled, busy, expected) in [(true, false, 1), (false, false, 0), (true, true, 0)] {
+            var launch = ScenicLaunchUpdateCheck()
+            var starts = 0
+            var checks = 0
+            for _ in 0..<3 {
+                launch.run(start: { starts += 1 }, enabled: { enabled },
+                           inProgress: { busy }, check: { checks += 1 })
+            }
+            precondition(starts == 1 && checks == expected,
+                         "Launch check must run once, honor opt-out and avoid overlapping sessions")
+        }
         let updates = ScenicUpdates()
         let fixture = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: nil, userDriverDelegate: nil)
         var saved = false

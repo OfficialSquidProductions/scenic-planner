@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.4.35",
+    "changes": [
+      "Check for available updates when Scenic launches, while respecting Automatically Check for Updates and avoiding overlapping update checks.",
+      "Keep existing save-before-install protection and manual update checks."
+    ]
+  },
+  {
     "version": "1.4.34",
     "changes": [
       "Simplified camera, talent, light and lighting-flag Properties by removing lengthy helper explanations while preserving controls, values, original shot details and coverage tracking.",
