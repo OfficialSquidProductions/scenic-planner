@@ -23,13 +23,19 @@ function drawOpening(o){
  });
  if(o.id===selected)label(o,`${o.name} · ${kind==='door'?(o.open?'open':'closed'):(o.curtains?'curtains closed':'uncovered')}`,Math.max(thickness+18,24)/view.z);
 }
-function drawMovementPaths(){
- for(const o of scene().objects.filter(o=>o.marks?.length&&o.showRoute!==false)){
+function drawMovementPaths(markers=false,exporting=false){
+ const routes=scene().objects.filter(ScenicModel.visibleRoute);
+ if(markers&&!exporting){const i=routes.findIndex(o=>o.id===selected);if(i>=0)routes.push(...routes.splice(i,1));}
+ for(const o of routes){
   const c=o.type==='actor'?o.color||'#cf7d96':o.type==='camera'?'#8ca9ce':'#d8ad59';ctx.save();ctx.strokeStyle=c;ctx.fillStyle=c;ctx.lineWidth=1.6/view.z;ctx.setLineDash([6/view.z,5/view.z]);
-  ctx.beginPath();o.marks.forEach((m,i)=>i?ctx.lineTo(m.x,m.y):ctx.moveTo(m.x,m.y));ctx.stroke();ctx.setLineDash([]);
+  if(!markers){ctx.beginPath();o.marks.forEach((m,i)=>i?ctx.lineTo(m.x,m.y):ctx.moveTo(m.x,m.y));ctx.stroke();}ctx.setLineDash([]);
   for(let i=0;i<o.marks.length;i++){
-   const m=o.marks[i],next=o.marks[i+1];if(next&&Math.hypot(next.x-m.x,next.y-m.y)>10/view.z){const a=Math.atan2(next.y-m.y,next.x-m.x),x=(next.x+m.x)/2,y=(next.y+m.y)/2;ctx.beginPath();ctx.moveTo(x-8/view.z*Math.cos(a-.5),y-8/view.z*Math.sin(a-.5));ctx.lineTo(x,y);ctx.lineTo(x-8/view.z*Math.cos(a+.5),y-8/view.z*Math.sin(a+.5));ctx.stroke();}
-   ctx.beginPath();ctx.arc(m.x,m.y,10/view.z,0,Math.PI*2);ctx.fillStyle=color('--paper');ctx.fill();ctx.stroke();ctx.fillStyle=c;ctx.font=`${10/view.z}px Futura,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(ScenicModel.markLabel(i),m.x,m.y);
+   const m=o.marks[i],next=o.marks[i+1];if(!markers&&next&&Math.hypot(next.x-m.x,next.y-m.y)>10/view.z){const a=Math.atan2(next.y-m.y,next.x-m.x),x=(next.x+m.x)/2,y=(next.y+m.y)/2;ctx.beginPath();ctx.moveTo(x-8/view.z*Math.cos(a-.5),y-8/view.z*Math.sin(a-.5));ctx.lineTo(x,y);ctx.lineTo(x-8/view.z*Math.cos(a+.5),y-8/view.z*Math.sin(a+.5));ctx.stroke();}
+   if(!markers)continue;
+   if(!exporting&&drag?.mode==='movement-mark'&&drag.owner===o&&drag.index===i){
+    ctx.beginPath();ctx.arc(m.x,m.y,(ScenicModel.MARK_RADIUS+4)/view.z,0,Math.PI*2);ctx.stroke();
+   }
+   ctx.beginPath();ctx.arc(m.x,m.y,ScenicModel.MARK_RADIUS/view.z,0,Math.PI*2);ctx.fillStyle=color('--paper');ctx.fill();ctx.stroke();ctx.fillStyle=c;ctx.font=`${10/view.z}px Futura,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(ScenicModel.markLabel(i),m.x,m.y);
   }ctx.restore();
  }
 }
@@ -66,6 +72,7 @@ function drawExportNorthCompass(){
 
 /* Selection handles are screen-sized at every map zoom, and omitted from exports. */
 function drawTransformHandles(o,showHandles=true){
+ if(ScenicModel.talentHidden(o))return;
  ctx.save();ctx.strokeStyle=color('--accent');ctx.fillStyle=color('--paper');ctx.lineWidth=1.5/view.z;ctx.setLineDash([4/view.z,4/view.z]);
  if(o.type==='arrow'){const points=ScenicModel.annotationPoints(o);ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);ctx.lineTo(points[1].x,points[1].y);ctx.lineTo(points[2].x,points[2].y);ctx.stroke();}
  else if(o.type==='wall'){

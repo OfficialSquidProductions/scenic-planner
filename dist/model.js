@@ -9,6 +9,21 @@ const shotLists=typeof module==='object'&&module.exports?require('./shot-list.js
 const finite=n=>Number.isFinite(n),coordinate=n=>finite(n)&&Math.abs(n)<100000;
 const openingKind=o=>o.type==='set'&&(o.asset==='door'||o.asset?.startsWith('door-'))?'door':o.type==='set'&&(o.asset==='window'||o.asset?.startsWith('window-'))?'window':null;
 const movable=o=>['actor','camera','light'].includes(o.type)&&o.kind!=='sun';
+const talentHidden=o=>o?.type==='actor'&&o.talentHidden===true;
+const visibleRoute=o=>!talentHidden(o)&&o.showRoute!==false&&!!o.marks?.length;
+const MARK_RADIUS=10;
+function pickMovementMark(objects,point,zoom=1,selected=null,touch=false){
+ const radius=(touch?18:MARK_RADIUS+2)/zoom;let best=null;
+ for(const o of objects){
+  if(!visibleRoute(o)||o.locked)continue;
+  o.marks.forEach((m,index)=>{
+   const distance=Math.hypot(m.x-point.x,m.y-point.y);
+   if(distance>radius||best&&(distance>best.distance||(distance===best.distance&&best.o.id===selected&&o.id!==selected)))return;
+   best={o,index,distance};
+  });
+ }
+ return best;
+}
 const markLabel=i=>i<26?String.fromCharCode(65+i):String.fromCharCode(64+Math.floor(i/26))+String.fromCharCode(65+i%26);
 const actorFootprint=o=>({width:o.width??catalog.ACTOR_FOOTPRINT.width,height:o.height??catalog.ACTOR_FOOTPRINT.height});
 function actorContains(o,p,padding=0){const {width,height}=actorFootprint(o),a=-(o.rotation||0)*Math.PI/180,dx=p.x-o.x,dy=p.y-o.y,x=dx*Math.cos(a)-dy*Math.sin(a),y=dx*Math.sin(a)+dy*Math.cos(a);return (x/(width/2+padding))**2+(y/(height/2+padding))**2<=1;}
@@ -79,7 +94,7 @@ function containsPoint(o,p,zoom=1,objects=[]){
  if(o.type==='room')return roomSegments(o).some(w=>segmentDistance(p,w,{x:w.x2,y:w.y2})<=Math.max(5/zoom,o.thickness/2+3));
  if(o.type==='wall')return wallSegments(o).some(w=>segmentDistance(p,w,{x:w.x2,y:w.y2})<=Math.max(5/zoom,o.thickness/2+3));
  if(o.type==='floor'&&o.vertices){const ps=floorPoints(o);return polygonContains(ps,p)||ps.some((a,i)=>segmentDistance(p,a,ps[(i+1)%4])<=3/zoom);}
- if(o.type==='actor')return actorContains(o,p,3/zoom);
+ if(o.type==='actor')return !talentHidden(o)&&actorContains(o,p,3/zoom);
  if(openingKind(o))return openingContains(o,p,zoom,objects);
  if(o.type==='camera'||o.type==='light')return Math.hypot(p.x-o.x,p.y-o.y)<=Math.max(o.kind==='sun'?30:24,8/zoom)||barnDoorSegments(o).some(w=>segmentDistance(p,w,{x:w.x2,y:w.y2})<=2.5+3/zoom);
  const a=-(o.rotation||0)*Math.PI/180,dx=p.x-o.x,dy=p.y-o.y,x=dx*Math.cos(a)-dy*Math.sin(a),y=dx*Math.sin(a)+dy*Math.cos(a),f=catalog.mapFootprint(o);return Math.abs(x)<=f.width/2+3/zoom&&Math.abs(y)<=f.height/2+3/zoom;
@@ -256,7 +271,7 @@ function pathPosition(marks,progress){
 // Playback is a display-only pose; source coordinates and recorded marks stay untouched.
 function playbackElapsed(state,now){return Math.max(0,Math.min(state.duration,(state.elapsed||0)+(state.paused?0:now-state.start)));}
 function motionPose(o,elapsed){return pathPosition(o.marks,elapsed/((o.pathDuration||5)*1000));}
-function motionDuration(objects){return Math.max(0,...objects.filter(o=>movable(o)&&o.marks?.length>1).map(o=>(o.pathDuration||5)*1000));}
+function motionDuration(objects){return Math.max(0,...objects.filter(o=>!talentHidden(o)&&movable(o)&&o.marks?.length>1).map(o=>(o.pathDuration||5)*1000));}
 function lightColor(o){const base=geometry.temperature(o.temperature);return o.rgbEnabled?[o.red??base[0],o.green??base[1],o.blue??base[2]]:base;}
 function validProject(p){
  if(!p||p.version!==1||!Array.isArray(p.scenes)||!p.scenes.length||p.scenes.length>100||typeof p.name!=='string')return false;
@@ -310,6 +325,7 @@ function validProject(p){
     if(o.open!==undefined&&typeof o.open!=='boolean'||o.curtains!==undefined&&typeof o.curtains!=='boolean')return false;
     if(o.hinge!==undefined&&!['Left','Right'].includes(o.hinge)||o.swingSide!==undefined&&!['Side A','Side B'].includes(o.swingSide))return false;
    }
+   if(o.talentHidden!==undefined&&(o.type!=='actor'||typeof o.talentHidden!=='boolean'))return false;
    if(o.marks!==undefined&&(!movable(o)||!Array.isArray(o.marks)||o.marks.length>100||!o.marks.every(m=>m&&coordinate(m.x)&&coordinate(m.y)&&finite(m.rotation)&&(m.notes===undefined||typeof m.notes==='string'))))return false;
    if(o.pathDuration!==undefined&&(!finite(o.pathDuration)||o.pathDuration<1||o.pathDuration>60))return false;
   }
@@ -325,6 +341,6 @@ function workspaceFrom(data,id){
  if(!validProject(data))throw Error('The saved project could not be read. Your existing files have been preserved.');
  const p=structuredClone(data);p.projectId=p.projectId||id;return {version:2,activeProject:p.projectId,projects:[p]};
 }
-const api={isModifier:catalog.isModifier,mapFootprint:catalog.mapFootprint,lightingLayouts,barnDoorSegments,lightingSymbolPoints,wallCurvePoints,wallSegments,wallLength,floorVertices,floorPoints,floorShapePose,polygonContains,validFloorVertices,annotationPoints,annotationBounds,curvePoint,arrowContains,informationLabel,openingContains,containsPoint,pickObject,cameraView,cameraCoverage,actorFootprint,actorContains,translateSelection,groupWalls,wallGroupFor,transformWallGroup,splitRoom,roomSegments,playbackElapsed,motionPose,motionDuration,lightColor,openingKind,movable,markLabel,wallPose,syncOpenings,snapOpening,doorLeaves,effectiveWalls,sunState,pathPosition,validProject,validWorkspace,workspaceFrom};
+const api={talentHidden,visibleRoute,MARK_RADIUS,pickMovementMark,isModifier:catalog.isModifier,mapFootprint:catalog.mapFootprint,lightingLayouts,barnDoorSegments,lightingSymbolPoints,wallCurvePoints,wallSegments,wallLength,floorVertices,floorPoints,floorShapePose,polygonContains,validFloorVertices,annotationPoints,annotationBounds,curvePoint,arrowContains,informationLabel,openingContains,containsPoint,pickObject,cameraView,cameraCoverage,actorFootprint,actorContains,translateSelection,groupWalls,wallGroupFor,transformWallGroup,splitRoom,roomSegments,playbackElapsed,motionPose,motionDuration,lightColor,openingKind,movable,markLabel,wallPose,syncOpenings,snapOpening,doorLeaves,effectiveWalls,sunState,pathPosition,validProject,validWorkspace,workspaceFrom};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.ScenicModel=api;
 })(globalThis);

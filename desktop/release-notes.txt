@@ -1,5 +1,4 @@
-Scenic 1.4.34
+Scenic 1.4.36
 
-- Simplified camera, talent, light and lighting-flag Properties by removing lengthy helper explanations while preserving controls, values, original shot details and coverage tracking.
-- Separated Reset label position into its own row so it remains readable and clickable in narrow Properties panels.
-- Removed the fixed-color Camera, Talent and Light legend from the map. Icon colors remain editable; zoom, compass and map controls are unchanged.
+- Drag recorded A, B, C and later movement marks directly on the scene map without moving the actor or changing the rest of the route.
+- Use the eye next to Talent mark to hide or show one actor and all of their blocking. Hidden talent stays in Scene layers.

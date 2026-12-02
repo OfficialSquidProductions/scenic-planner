@@ -4,7 +4,7 @@ function selectionItems(){
  return scene().objects.filter(o=>ids.has(o.id)&&!ScenicModel.wallGroupFor(scene().objects,o.id));
 }
 function wallSelection(){return selectionItems().filter(o=>o.type==='wall');}
-function selectionHandleTarget(){return wallMultiSelect||selectionItems().length>1?null:object();}
+function selectionHandleTarget(){const o=object();return wallMultiSelect||selectionItems().length>1||ScenicModel.talentHidden(o)?null:o;}
 function refreshWallSelection(){stopPlayback();updateCanvasHint();renderInspector();renderLayers();showInspectorTab('properties');invalidate();}
 function setSelection(ids){selectedIds=new Set(ids);selected=[...selectedIds].at(-1)||null;}
 function toggleSelection(id){
@@ -17,7 +17,7 @@ function toggleWallSelection(id){const wall=scene().objects.find(o=>o.id===id&&o
 function beginMarquee(point,event){drag={mode:'marquee',start:point,end:point,moved:false,add:!!event.shiftKey,selectionBefore:selectionItems().map(o=>o.id),wallModeBefore:wallMultiSelect};canvas.style.cursor='crosshair';}
 function updateMarquee(point){
  drag.end=point;if(!drag.moved&&Math.hypot(point.x-drag.start.x,point.y-drag.start.y)*view.z<4)return;
- drag.moved=true;let ids=ScenicSelection.inBox(scene().objects,drag.start,point);
+ drag.moved=true;let ids=ScenicSelection.inBox(scene().objects.filter(o=>!ScenicModel.talentHidden(o)),drag.start,point);
  if(drag.wallModeBefore)ids=ids.filter(id=>scene().objects.some(o=>o.id===id&&o.type==='wall'));
  setSelection([...new Set([...(drag.add?drag.selectionBefore:[]),...ids])]);invalidate();
 }
